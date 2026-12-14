@@ -79,7 +79,7 @@ form input,form select{width:100%;min-height:44px;font-size:16px;color:var(--ink
 <li>같은 동작을 하나 더 추가: 분할된 텍스트의 마지막 항목(제목)</li>
 <li>‘새로운 미리 알림 추가’: 제목은 마지막 항목, 알림 시각은 첫 번째 항목</li></ol>
 <p>설정한 뒤에는 일정의 ‘캘린더에 추가’를 누르면 돼요.</p></details>
-<p class="note">날짜를 누르면 그날 일정이 나와요. 한 번 더 누르면 오늘로 돌아가요. 완료 체크는 모두에게 똑같이 보여요. 다시 누르면 해제돼요.</p>
+<p class="note">날짜를 누르면 그날 일정이 나와요. 한 번 더 누르면 오늘로 돌아가요. ‘일정 변경’은 그 주에만 적용돼요. 완료 체크는 모두에게 똑같이 보여요. 다시 누르면 해제돼요.</p>
 </main>
 <script>
 {
@@ -94,18 +94,24 @@ const wkStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()-
 let done=[],pending=0,stale=false;
 const CK='boss-cache';
 const dkey=(a,d)=>a.id+'|'+(a.mode==='미정'?'미정':ymd(wkStart(d)));
-const onDay=(a,d)=>a.mode==='날짜 지정'?a.on===ymd(d):a.mode==='매주'&&a.day===DN[d.getDay()]&&(wkStart(d)>=wkStart(today)||done.includes(dkey(a,d)));
-const items=d=>S.filter(a=>onDay(a,d)).sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'));
+const eff=(a,d)=>{const o=a.mode==='매주'&&a.ex&&a.ex[ymd(wkStart(d))];return o?{...a,day:o.day,time:o.time,moved:true,was:a.day+' '+(a.time||'미정')}:a};
+const onDay=(a,d)=>a.mode==='날짜 지정'?a.on===ymd(d):a.mode==='매주'&&eff(a,d).day===DN[d.getDay()]&&(wkStart(d)>=wkStart(today)||done.includes(dkey(a,d)));
+const items=d=>S.filter(a=>onDay(a,d)).map(a=>eff(a,d)).sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'));
+let mv=null;
+const canMove=(a,d)=>!edit&&a.mode==='매주'&&!isDone(a,d)&&wkStart(d)>=wkStart(today);
+const mvHTML=(a,d)=>{if(!mv||mv.id!==a.id||mv.week!==ymd(wkStart(d)))return'';const w=wkStart(d);
+ const days=[...Array(7)].map((_,i)=>{const x=new Date(w.getFullYear(),w.getMonth(),w.getDate()+i),n=DN[x.getDay()];return`<option value="${n}"${n===mv.day?' selected':''}>${n} (${x.getMonth()+1}/${x.getDate()})</option>`}).join('');
+ return`<form id="move"><strong>이 주만 일정 변경</strong><div class="two"><label>요일<select name="day">${days}</select></label><label>시간<input name="time" type="time" value="${esc(mv.time)}"></label></div>${a.moved?`<button type="button" data-reset="1">원래대로 (${esc(a.was)})</button>`:''}<div class="two"><button type="button" data-mvc="1">취소</button><button class="save">저장</button></div></form>`};
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
 const remHref=(at,title,min)=>{const x=new Date(at-min*6e4),p=n=>String(n).padStart(2,'0');return'shortcuts://run-shortcut?name='+encodeURIComponent('보스알림')+'&input=text&text='+encodeURIComponent(ymd(x)+' '+p(x.getHours())+':'+p(x.getMinutes())+'|'+title)};
 const aos=/Android/.test(ua),stamp=t=>new Date(t).toISOString().replace(/[-:]|\.\d{3}/g,''),ie=s=>String(s).replace(/[\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');
-const icsText=(a,t,title)=>['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//boss-schedule//KO','BEGIN:VEVENT','UID:'+a.id+'-'+t+'@boss-schedule','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(t),'DTEND:'+stamp(t+6e5),'SUMMARY:'+ie(title),'DESCRIPTION:'+ie([a.c,(a.r||[]).join(', ')].filter(Boolean).join(' / ')),...(a.mode==='매주'?['RRULE:FREQ=WEEKLY']:[]),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ie(title),'TRIGGER:-PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+const icsText=(a,t,title)=>['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//boss-schedule//KO','BEGIN:VEVENT','UID:'+a.id+'-'+t+'@boss-schedule','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(t),'DTEND:'+stamp(t+6e5),'SUMMARY:'+ie(title),'DESCRIPTION:'+ie([a.c,(a.r||[]).join(', ')].filter(Boolean).join(' / ')),...(a.mode==='매주'&&!a.moved?['RRULE:FREQ=WEEKLY']:[]),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ie(title),'TRIGGER:-PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 const remLink=(a,d)=>{if(!(ios||aos)||a.mode==='미정')return'';const x=a.mode==='날짜 지정'?pd(a.on):new Date(d),[h,m]=(a.time||'12:30').split(':').map(Number);x.setHours(h,m,0,0);const title='[보스] '+(a.time||'시간 미정')+' '+a.b+' ('+a.c+')';
- if(aos){const e=encodeURIComponent,intent='intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;package=com.samsung.android.calendar;S.title='+e(title)+';l.beginTime='+x.getTime()+';l.endTime='+(x.getTime()+6e5)+(a.mode==='매주'?';S.rrule='+e('FREQ=WEEKLY'):'')+';S.browser_fallback_url='+e(location.href.split(/[?#]/)[0]+'?add='+encodeURIComponent(a.id)+'&date='+ymd(x)+'&d='+ymd(d))+';end';
+ if(aos){const e=encodeURIComponent,intent='intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;package=com.samsung.android.calendar;S.title='+e(title)+';l.beginTime='+x.getTime()+';l.endTime='+(x.getTime()+6e5)+(a.mode==='매주'&&!a.moved?';S.rrule='+e('FREQ=WEEKLY'):'')+';S.browser_fallback_url='+e(location.href.split(/[?#]/)[0]+'?add='+encodeURIComponent(a.id)+'&date='+ymd(x)+'&d='+ymd(d))+';end';
   return`<div class="rem"><a class="cal" target="_top" href="${esc(intent)}">캘린더에 추가</a></div>`}
  return`<div class="rem"><select data-before aria-label="알림 시점">${[[0,'정시'],[10,'10분 전'],[20,'20분 전'],[30,'30분 전'],[60,'1시간 전']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select><a class="cal" target="_top" data-at="${x.getTime()}" data-title="${esc(title)}" href="${esc(remHref(x.getTime(),title,0))}">캘린더에 추가</a></div>`};
 const isDone=(a,d)=>done.includes(dkey(a,d));
-const card=(a,d)=>`<div class="it${isDone(a,d)?' dn':''}"><div class="top"><button class="ck" data-done="${esc(dkey(a,d))}" aria-pressed="${isDone(a,d)}" aria-label="${esc(a.b)} 완료"><i>${isDone(a,d)?'✓':''}</i></button><div class="nm"><strong class="ttl">${esc(a.b)}</strong><span class="kd">${esc(a.k)}</span> <small>${esc(a.sub)}</small>${isDone(a,d)?'<em class="badge">완료</em>':''}<span class="ld">${esc(a.c)}</span></div><span class="tm">${esc(a.time||'미정')}</span></div><div class="ros">${(a.r||[]).map(n=>`<span>${esc(n)}</span>`).join('')}</div>${isDone(a,d)?'':remLink(a,d)}${edit?`<div class="acts"><button data-edit="${esc(a.id)}">수정</button><button data-del="${esc(a.id)}" class="${arm===a.id?'arm':''}">${arm===a.id?'삭제 확인':'삭제'}</button></div>`:''}</div>`;
+const card=(a,d)=>`<div class="it${isDone(a,d)?' dn':''}"><div class="top"><button class="ck" data-done="${esc(dkey(a,d))}" aria-pressed="${isDone(a,d)}" aria-label="${esc(a.b)} 완료"><i>${isDone(a,d)?'✓':''}</i></button><div class="nm"><strong class="ttl">${esc(a.b)}</strong><span class="kd">${esc(a.k)}</span> <small>${esc(a.sub)}</small>${isDone(a,d)?'<em class="badge">완료</em>':''}${a.moved?'<em class="badge">이 주 변경</em>':''}<span class="ld">${esc(a.c)}</span></div><span class="tm">${esc(a.mode!=='미정'&&a.time||'미정')}</span></div><div class="ros">${(a.r||[]).map(n=>`<span>${esc(n)}</span>`).join('')}</div>${isDone(a,d)?'':remLink(a,d)}${canMove(a,d)&&!mvHTML(a,d)?`<div class="acts"><button data-move="${esc(a.id)}">일정 변경</button></div>`:''}${mvHTML(a,d)}${edit?`<div class="acts"><button data-edit="${esc(a.id)}">수정</button><button data-del="${esc(a.id)}" class="${arm===a.id?'arm':''}">${arm===a.id?'삭제 확인':'삭제'}</button></div>`:''}</div>`;
 const opts=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const inp=(label,name,v,extra='')=>`<label>${label}<input name="${name}" value="${esc(v)}" ${extra}></label>`;
 const formHTML=()=>{const f=form;return`<form id="item"><strong>${f.id?'일정 수정':'새 일정'}</strong>
@@ -152,7 +158,12 @@ const ops={
  saveItem(d,v){const id=/^s[a-z0-9]{1,20}$/.test(v.id||'')?v.id:'s'+Date.now().toString(36);
   if(!d.items[id]&&Object.keys(d.items).length>=200)throw new Error('일정은 200개까지예요.');
   keep(d,'item:'+id,d.items[id]||null);
-  d.items[id]={id,b:cut(v.b,30),sub:cut(v.sub,40),mode:cut(v.mode,10),day:cut(v.day,1),on:cut(v.on,10),time:cut(v.time,5),k:cut(v.k,10),c:cut(v.c,30),r:(v.r||[]).slice(0,12).map(n=>cut(n,20))}},
+  d.items[id]={id,b:cut(v.b,30),sub:cut(v.sub,40),mode:cut(v.mode,10),day:cut(v.day,1),on:cut(v.on,10),time:v.mode==='미정'?'':cut(v.time,5),k:cut(v.k,10),c:cut(v.c,30),r:(v.r||[]).slice(0,12).map(n=>cut(n,20)),ex:d.items[id]?.ex||{}}},
+ moveItem(d,{id,week,v}){const it=d.items[id];if(!it||it.mode!=='매주'||!/^\d{4}-\d{2}-\d{2}$/.test(week))return;
+  keep(d,'item:'+id,it);const ex={...it.ex},day=cut(v?.day,1),time=cut(v?.time,5);
+  if(v&&(day!==it.day||time!==(it.time||'')))ex[week]={day,time};else delete ex[week];
+  const limit=new Date(Date.now()-90*864e5).toISOString().slice(0,10);for(const k of Object.keys(ex))if(k<limit)delete ex[k];
+  d.items[id]={...it,ex}},
  deleteItem(d,id){if(!d.items[id])return;keep(d,'item:'+id,d.items[id]);delete d.items[id]},
  saveConfig(d,v){keep(d,'cfg',d.cfg);d.cfg={title:cut(v.title,40),reset:Math.min(6,Math.max(0,parseInt(v.reset,10)||0))}},
  undo(d){const x=d.hist.pop();if(!x)return;if(x.key==='cfg')d.cfg=x.old;else{const id=x.key.slice(5);if(x.old)d.items[id]=x.old;else delete d.items[id]}},
@@ -169,7 +180,7 @@ const call=async(name,...args)=>{const{fs,ref}=await connect();
 // 다른 사람이 바꾸면 바로 반영
 let watching=false;
 const watch=async()=>{if(watching)return;const{fs,ref}=await connect();if(watching)return;watching=true;
- fs.onSnapshot(ref,s=>{if(!s.exists()||busy||pending)return;apply(view(s.data()));if(!form&&!document.activeElement?.closest('#cfg'))draw()},()=>{watching=false})};
+ fs.onSnapshot(ref,s=>{if(!s.exists()||busy||pending)return;apply(view(s.data()));if(!form&&!mv&&!document.activeElement?.closest('#cfg'))draw()},()=>{watching=false})};
 const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;ready=true;stale=false;try{localStorage.setItem(CK,JSON.stringify(data))}catch(e){}};
 let busy=false,ver=0;
 const write=async(name,arg,fail)=>{if(busy)return false;busy=true;ver++;try{apply(await call(name,arg));msg='';return true}catch(e){msg=fail;return false}finally{busy=false}};
@@ -179,15 +190,21 @@ const toggle=async key=>{const on=!done.includes(key);const set=v=>{done=done.fi
  set(on);pending++;ver++;draw();
  try{const data=await call('setDone',key,on);if(--pending===0&&!busy){apply(data);msg='';if(!form)draw()}}
  catch(e){pending--;set(!on);msg='체크를 저장하지 못했어요. 다시 눌러 주세요.';draw()}};
+app.addEventListener('input',e=>{if(mv&&e.target.form?.id==='move')mv[e.target.name]=e.target.value});
 app.addEventListener('submit',async e=>{e.preventDefault();const v=read(e.target);
+ if(e.target.id==='move'){const q={id:mv.id,week:mv.week,v};if(await write('moveItem',q,'변경하지 못했어요. 다시 눌러 주세요.')){const i=[...Array(7)].map((_,n)=>{const w=pd(q.week);w.setDate(w.getDate()+n);return w}).find(w=>DN[w.getDay()]===v.day);if(i){sel=ymd(i);mo=new Date(i.getFullYear(),i.getMonth(),1)}mv=null}draw();return}
  if(e.target.id==='cfg'){await write('saveConfig',v,'설정을 저장하지 못했어요.');draw();return}
  if(await write('saveItem',{...form,...v},'저장하지 못했어요. 다시 눌러 주세요.'))form=null;draw()});
 app.addEventListener('change',e=>{if(e.target.name==='mode'){Object.assign(form,read(e.target.form));draw()}});
 app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;
+ if(x.m||x.d||x.unk)mv=null;
  if(x.m)mo=new Date(mo.getFullYear(),mo.getMonth()+ +x.m,1);
  else if(x.d)sel=sel===x.d?ymd(today):x.d;
  else if(x.unk)showUnk=!showUnk;
  else if(x.done){toggle(x.done);return}
+ else if(x.move){const a=eff(S.find(v=>v.id===x.move),pd(sel));mv={id:a.id,week:ymd(wkStart(pd(sel))),day:a.day,time:a.time||''}}
+ else if(x.mvc)mv=null;
+ else if(x.reset){if(await write('moveItem',{id:mv.id,week:mv.week,v:null},'변경하지 못했어요. 다시 눌러 주세요.'))mv=null}
  else if(x.add)form={b:'',sub:'',mode:'매주',day:DN[pd(sel).getDay()],on:sel,time:'21:00',k:KINDS[0],c:'',r:[]};
  else if(x.cancel)form=null;
  else if(x.edit){const a=S.find(v=>v.id===x.edit);form={day:'월',on:sel,time:'',...a}}
@@ -195,16 +212,16 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)
  else if(x.revert){await write('undo',null,'되돌리지 못했어요.')}
  else return;
  draw();if(x.edit)$('item')?.scrollIntoView({block:'center'})});
-$('edb').addEventListener('click',e=>{edit=!edit;form=null;arm=null;msg='';e.currentTarget.setAttribute('aria-pressed',edit);e.currentTarget.textContent=edit?'편집 끝':'편집';draw()});
-const refresh=async()=>{if(pending||busy||form||document.activeElement?.closest('#cfg'))return;const at=ver;
- try{const data=await call('load');if(at!==ver||form||document.activeElement?.closest('#cfg'))return;apply(data);draw();if(toAdd)saveFile()}
+$('edb').addEventListener('click',e=>{edit=!edit;mv=null;form=null;arm=null;msg='';e.currentTarget.setAttribute('aria-pressed',edit);e.currentTarget.textContent=edit?'편집 끝':'편집';draw()});
+const refresh=async()=>{if(pending||busy||form||mv||document.activeElement?.closest('#cfg'))return;const at=ver;
+ try{const data=await call('load');if(at!==ver||form||document.activeElement?.closest('#cfg'))return;apply(data);if(!mv)draw();if(toAdd)saveFile()}
  catch(e){if(stale){msg='최신 일정을 불러오지 못했어요. 저장해 둔 화면이에요.';draw()}if(!ready)app.innerHTML='<p class="msg">일정을 불러오지 못했어요. 새로고침해 주세요.</p>'}};
 $('phone').hidden=!ios;
 app.addEventListener('change',e=>{const el=e.target.closest('[data-before]');if(!el)return;const l=el.parentNode.querySelector('a');l.href=remHref(+l.dataset.at,l.dataset.title,+el.value)});
 const qs=new URLSearchParams(location.search),isDay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
 let toAdd=isDay(qs.get('date'))&&isDay(qs.get('d'))?{id:qs.get('add'),date:qs.get('date')}:null,fileHref='';
 if(toAdd){sel=qs.get('d');mo=new Date(pd(sel).getFullYear(),pd(sel).getMonth(),1);history.replaceState(null,'',location.pathname)}
-const saveFile=()=>{const{id,date}=toAdd;toAdd=null;const a=S.find(v=>v.id===id);if(!a||a.mode==='미정')return;
+const saveFile=()=>{const{id,date}=toAdd;toAdd=null;let a=S.find(v=>v.id===id);if(!a||a.mode==='미정')return;a=eff(a,pd(date));
  const x=pd(date),[h,m]=(a.time||'12:30').split(':').map(Number);x.setHours(h,m,0,0);
  fileHref='data:text/calendar;charset=utf-8,'+encodeURIComponent(icsText(a,x.getTime(),'[보스] '+(a.time||'시간 미정')+' '+a.b+' ('+a.c+')'));
  draw();const l=document.createElement('a');l.href=fileHref;l.download='boss.ics';document.body.appendChild(l);l.click();l.remove()};
