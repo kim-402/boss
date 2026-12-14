@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보스 일정표</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#151515,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#dedede,#383838);--soft:light-dark(#f2f2f2,#1d1d1d);--blue:light-dark(#2160d3,#78adff);--red:light-dark(#c92a35,#ff7a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--bg);border:1px solid var(--ink);border-radius:6px;min-height:40px;padding:0 12px}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:28px;margin:0;overflow-wrap:anywhere}
+.sub{color:var(--mute);font-size:13px;margin:2px 0 0}
+#edb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header><div><h1 id="title">보스 일정표</h1><p class="sub" id="reset"></p></div><button id="edb" aria-pressed="false">편집</button></header>
+<style>
+.nav{display:flex;justify-content:center;align-items:center;gap:16px;margin:16px 0 8px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px}
+.wk span{text-align:center;font-size:12px;color:var(--mute);font-weight:700}
+.cd{display:flex;flex-direction:column;justify-content:flex-start;gap:2px;min-height:68px;padding:3px 2px;border-color:var(--line);text-align:start;overflow:hidden}
+.cd b{font-size:12px;align-self:flex-start;padding:0 3px;border-radius:3px}
+.cd.om{opacity:.35}.cd.ps{background:var(--soft)}.cd.sel{border:2px solid var(--ink)}
+.cd.td b{background:var(--red);color:#fff}
+.chip{font-style:normal;font-size:10px;line-height:1.4;padding:0 3px;border-radius:3px;background:var(--blue);color:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:16px;margin:18px 0 8px}
+.it{border:1px solid var(--ink);border-radius:8px;padding:8px 10px;margin-bottom:8px}
+.top{display:flex;align-items:center;gap:8px}
+.top .nm{flex:1;overflow-wrap:anywhere}
+.top small,.ros{color:var(--mute);font-size:12px}
+.kd{color:var(--blue);font-size:11px;margin-left:4px}
+.ck{width:32px;min-height:32px;padding:0;flex:none}
+.ck[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dn{background:var(--soft);border-color:var(--line)}.dn .ttl,.dn .ros,.dn .top small,.dn .top>strong{text-decoration:line-through;color:var(--mute)}
+.badge{font-style:normal;font-size:11px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:4px;padding:0 4px;margin-left:6px}
+.chip.cdn{background:var(--mute);text-decoration:line-through}
+.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.arm{background:var(--red);border-color:var(--red);color:#fff}
+.wide{width:100%;margin-top:8px}
+.rem{display:flex;gap:10px;align-items:center}.rem select{min-height:36px;background:var(--bg);border:1px solid var(--ink);border-radius:5px}
+.cal{display:inline-block;margin-top:6px;padding:6px 0;font-size:14px;color:var(--blue)}
+.add{border-style:dashed;font-weight:700}
+.none,.msg{font-size:14px;color:var(--mute)}
+.msg{color:var(--red)}
+form{display:grid;gap:10px;border:2px solid var(--ink);border-radius:8px;padding:12px;margin-top:10px}
+form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+form input,form select{width:100%;min-height:44px;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:5px;padding:0 8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.save{background:var(--ink);color:var(--bg);font-weight:700}
+</style>
+<div id="app" aria-live="polite"><p class="none">불러오는 중…</p></div>
+<style>#phone{margin:16px 0;border:1px solid var(--ink);border-radius:8px;padding:10px 12px}#phone summary{font-weight:700;cursor:pointer;min-height:32px}#phone li{margin-bottom:6px}#phone code{overflow-wrap:anywhere;user-select:all}#phone a{color:var(--blue)}</style>
+<details id="phone"><summary>아이폰 리마인더 처음 설정 (한 번만)</summary><ol>
+<li>단축어 앱에서 새 단축어를 만들고 이름을 <code>보스알림</code>으로 정해요.</li>
+<li>‘텍스트 분할’ 추가: 대상은 ‘단축어 입력’, 기준은 사용자 설정 <code>|</code></li>
+<li>‘목록에서 항목 가져오기’ 추가: 첫 번째 항목(알림 시각)</li>
+<li>같은 동작을 하나 더 추가: 분할된 텍스트의 마지막 항목(제목)</li>
+<li>‘새로운 미리 알림 추가’: 제목은 마지막 항목, 알림 시각은 첫 번째 항목</li></ol>
+<p>설정한 뒤에는 일정의 ‘미리 알림에 등록’을 누르면 돼요.</p></details>
+<p class="sub">날짜를 누르면 그날 일정이 나와요. 완료 체크는 모두에게 똑같이 보여요. 다시 누르면 해제돼요.</p>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),app=$('app'),DN='일월화수목금토',KINDS=['멀티 바운티','멀티 일반','싱글 바운티','싱글 일반'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+let S=[],cfg={title:'보스 일정표',reset:4},hist=0,appUrl='',edit=false,form=null,arm=null,msg='',ready=false,showUnk=false;
+const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+let mo=new Date(today.getFullYear(),today.getMonth(),1),sel=ymd(today);
+const wkStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()-cfg.reset+7)%7));
+let done=[],pending=0;
+const dkey=(a,d)=>a.id+'|'+(a.mode==='미정'?'미정':ymd(wkStart(d)));
+const onDay=(a,d)=>a.mode==='날짜 지정'?a.on===ymd(d):a.mode==='매주'&&a.day===DN[d.getDay()]&&(wkStart(d)>=wkStart(today)||done.includes(dkey(a,d)));
+const items=d=>S.filter(a=>onDay(a,d)).sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'));
+const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+const remHref=(at,title,min)=>{const x=new Date(at-min*6e4),p=n=>String(n).padStart(2,'0');return'shortcuts://run-shortcut?name='+encodeURIComponent('보스알림')+'&input=text&text='+encodeURIComponent(ymd(x)+' '+p(x.getHours())+':'+p(x.getMinutes())+'|'+title)};
+const aos=/Android/.test(ua),icsHref=(id,date,min)=>appUrl+'?ics='+encodeURIComponent(id)+'&date='+date+'&before='+min;
+const remLink=(a,d)=>{if(!(ios||aos)||a.mode==='미정')return'';const x=a.mode==='날짜 지정'?pd(a.on):new Date(d),[h,m]=(a.time||'12:30').split(':').map(Number);x.setHours(h,m,0,0);const title='[보스] '+(a.time||'시간 미정')+' '+a.b+' ('+a.c+')';
+ if(aos){const e=encodeURIComponent,intent='intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;package=com.samsung.android.calendar;S.title='+e(title)+';l.beginTime='+x.getTime()+';l.endTime='+(x.getTime()+6e5)+(a.mode==='매주'?';S.rrule='+e('FREQ=WEEKLY'):'')+';S.browser_fallback_url='+e(icsHref(a.id,ymd(x),0))+';end';
+  return`<div class="rem"><a class="cal" target="_top" href="${esc(intent)}">삼성 캘린더에 추가</a></div>`}
+ return`<div class="rem"><select data-before aria-label="알림 시점">${[[0,'정시'],[10,'10분 전'],[20,'20분 전'],[30,'30분 전'],[60,'1시간 전']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select><a class="cal" target="_top" data-at="${x.getTime()}" data-title="${esc(title)}" href="${esc(remHref(x.getTime(),title,0))}">미리 알림에 등록</a></div>`};
+const isDone=(a,d)=>done.includes(dkey(a,d));
+const card=(a,d)=>`<div class="it${isDone(a,d)?' dn':''}"><div class="top"><button class="ck" data-done="${esc(dkey(a,d))}" aria-pressed="${isDone(a,d)}" aria-label="${esc(a.b)} 완료">${isDone(a,d)?'✓':''}</button><div class="nm"><strong class="ttl">${esc(a.b)}</strong>${isDone(a,d)?'<em class="badge">완료</em>':''}<span class="kd">${esc(a.k)}</span> <small>${esc(a.sub)}</small><br><small>${esc(a.c)}</small></div><strong>${esc(a.time||'미정')}</strong></div><div class="ros">${(a.r||[]).map(esc).join(' · ')}</div>${isDone(a,d)?'':remLink(a,d)}${edit?`<div class="acts"><button data-edit="${esc(a.id)}">수정</button><button data-del="${esc(a.id)}" class="${arm===a.id?'arm':''}">${arm===a.id?'삭제 확인':'삭제'}</button></div>`:''}</div>`;
+const opts=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+const inp=(label,name,v,extra='')=>`<label>${label}<input name="${name}" value="${esc(v)}" ${extra}></label>`;
+const formHTML=()=>{const f=form;return`<form id="item"><strong>${f.id?'일정 수정':'새 일정'}</strong>
+<div class="two">${inp('보스','b',f.b,'required maxlength="30"')}${inp('세부 (선택)','sub',f.sub,'maxlength="40"')}</div>
+<div class="two"><label>반복<select name="mode">${opts(['매주','날짜 지정','미정'],f.mode)}</select></label>${f.mode==='매주'?`<label>요일<select name="day">${opts([...DN],f.day)}</select></label>`:f.mode==='날짜 지정'?inp('날짜','on',f.on,'type="date" required'):'<span></span>'}</div>
+<div class="two">${f.mode==='미정'?'<span></span>':inp('시간','time',f.time,'type="time"')}<label>종류<select name="k">${opts(KINDS,f.k)}</select></label></div>
+${inp('파티장 캐릭터','c',f.c,'maxlength="30"')}${inp('명단 (띄어쓰기로 구분)','r',(f.r||[]).join(' '),'maxlength="200"')}
+<div class="two"><button type="button" data-cancel="1">취소</button><button class="save">저장</button></div></form>`};
+const draw=()=>{
+ $('title').textContent=cfg.title;$('reset').textContent=DN[cfg.reset]+'요일 0시 초기화';
+ if(!ready)return;
+ let h=`<div class="nav"><button data-m="-1" aria-label="이전 달">‹</button><strong>${mo.getFullYear()}년 ${mo.getMonth()+1}월</strong><button data-m="1" aria-label="다음 달">›</button></div><div class="wk">${[...DN].map(n=>`<span>${n}</span>`).join('')}</div>`;
+ const end=new Date(mo.getFullYear(),mo.getMonth()+1,0),d=new Date(mo);d.setDate(1-mo.getDay());
+ while(d<=end){h+='<div class="wk">';for(let i=0;i<7;i++){const L=items(d),id=ymd(d);
+  h+=`<button class="cd${d.getMonth()!==mo.getMonth()?' om':''}${d<today?' ps':''}${id===ymd(today)?' td':''}${id===sel?' sel':''}" data-d="${id}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 일정 ${L.length}개"><b>${d.getDate()}</b>${L.slice(0,3).map(a=>`<i class="chip${isDone(a,d)?' cdn':''}">${esc(a.b)}</i>`).join('')}${L.length>3?`<small>+${L.length-3}</small>`:''}</button>`;d.setDate(d.getDate()+1)}h+='</div>'}
+ const s=pd(sel),L=items(s);
+ h+=`<h2>${s.getMonth()+1}/${s.getDate()} (${DN[s.getDay()]})</h2>${L.length?L.map(a=>card(a,s)).join(''):'<p class="none">일정 없음</p>'}`;
+ const U=S.filter(a=>a.mode==='미정');
+ if(U.length)h+=`<button class="wide" data-unk="1" aria-expanded="${showUnk}">미정 일정 ${U.length}</button>`+(showUnk?'<h2>미정</h2>'+U.map(a=>card(a,today)).join(''):'');
+ if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
+ if(edit&&!form&&hist)h+='<button class="wide" data-revert="1">마지막 변경 되돌리기</button>';
+ if(edit)h+=form?formHTML():`<button class="wide add" data-add="1">+ 일정 추가</button><form id="cfg"><strong>페이지 설정</strong>${inp('제목','title',cfg.title,'required maxlength="40"')}<label>초기화 요일<select name="reset">${[...DN].map((n,i)=>`<option value="${i}"${i===cfg.reset?' selected':''}>${n}</option>`).join('')}</select></label><button class="save">설정 저장</button></form>`;
+ app.innerHTML=h};
+const API='https://script.google.com/macros/s/AKfycbzi18vnrQYnrdPSyvUqrFa6xs4QLnr9LwTU6-w14IxouGfDGFF4V7TReAyop30l3Ic7/exec';
+const call=async(name,...args)=>{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name,args})});const out=await res.json();if(out.error)throw new Error(out.error);return out.data};
+const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;appUrl=API;ready=true};
+let busy=false,ver=0;
+const write=async(name,arg,fail)=>{if(busy)return false;busy=true;ver++;try{apply(await call(name,arg));msg='';return true}catch(e){msg=fail;return false}finally{busy=false}};
+const read=el=>{const o=Object.fromEntries(new FormData(el));if('r' in o)o.r=o.r.split(/\s+/).filter(Boolean);return o};
+const toggle=async key=>{const on=!done.includes(key);const set=v=>{done=done.filter(k=>k!==key);if(v)done.push(key)};
+ const f=$('item');if(f)Object.assign(form,read(f));
+ set(on);pending++;ver++;draw();
+ try{const data=await call('setDone',key,on);if(--pending===0&&!busy){done=data.done;msg='';if(!form)draw()}}
+ catch(e){pending--;set(!on);msg='체크를 저장하지 못했어요. 다시 눌러 주세요.';draw()}};
+app.addEventListener('submit',async e=>{e.preventDefault();const v=read(e.target);
+ if(e.target.id==='cfg'){await write('saveConfig',v,'설정을 저장하지 못했어요.');draw();return}
+ if(await write('saveItem',{...form,...v},'저장하지 못했어요. 다시 눌러 주세요.'))form=null;draw()});
+app.addEventListener('change',e=>{if(e.target.name==='mode'){Object.assign(form,read(e.target.form));draw()}});
+app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;
+ if(x.m)mo=new Date(mo.getFullYear(),mo.getMonth()+ +x.m,1);
+ else if(x.d)sel=x.d;
+ else if(x.unk)showUnk=!showUnk;
+ else if(x.done){toggle(x.done);return}
+ else if(x.add)form={b:'',sub:'',mode:'매주',day:DN[pd(sel).getDay()],on:sel,time:'21:00',k:KINDS[0],c:'',r:[]};
+ else if(x.cancel)form=null;
+ else if(x.edit){const a=S.find(v=>v.id===x.edit);form={day:'월',on:sel,time:'',...a}}
+ else if(x.del){if(arm===x.del){await write('deleteItem',x.del,'삭제하지 못했어요.');arm=null}else arm=x.del}
+ else if(x.revert){await write('undo',null,'되돌리지 못했어요.')}
+ else return;
+ draw();if(x.edit)$('item')?.scrollIntoView({block:'center'})});
+$('edb').addEventListener('click',e=>{edit=!edit;form=null;arm=null;msg='';e.currentTarget.setAttribute('aria-pressed',edit);e.currentTarget.textContent=edit?'편집 끝':'편집';draw()});
+const refresh=async()=>{if(pending||busy||form||document.activeElement?.closest('#cfg'))return;const at=ver;
+ try{const data=await call('load');if(at!==ver||form||document.activeElement?.closest('#cfg'))return;apply(data);draw()}
+ catch(e){if(!ready)app.innerHTML='<p class="msg">일정을 불러오지 못했어요. 새로고침해 주세요.</p>'}};
+$('phone').hidden=!ios;
+app.addEventListener('change',e=>{const el=e.target.closest('[data-before]');if(!el)return;const l=el.parentNode.querySelector('a');l.href=remHref(+l.dataset.at,l.dataset.title,+el.value)});
+refresh();setInterval(()=>{if(!document.hidden)refresh()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+}
+</script>
+</body>
+</html>
