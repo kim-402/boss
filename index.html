@@ -86,10 +86,11 @@ const onDay=(a,d)=>a.mode==='날짜 지정'?a.on===ymd(d):a.mode==='매주'&&a.d
 const items=d=>S.filter(a=>onDay(a,d)).sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'));
 const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
 const remHref=(at,title,min)=>{const x=new Date(at-min*6e4),p=n=>String(n).padStart(2,'0');return'shortcuts://run-shortcut?name='+encodeURIComponent('보스알림')+'&input=text&text='+encodeURIComponent(ymd(x)+' '+p(x.getHours())+':'+p(x.getMinutes())+'|'+title)};
-const aos=/Android/.test(ua),icsHref=(id,date,min)=>appUrl+'?ics='+encodeURIComponent(id)+'&date='+date+'&before='+min;
+const aos=/Android/.test(ua),stamp=t=>new Date(t).toISOString().replace(/[-:]|\.\d{3}/g,''),ie=s=>String(s).replace(/[\;,]/g,'\\$&').replace(/\r?\n/g,'\\n');
+const icsText=(a,t,title)=>['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//boss-schedule//KO','BEGIN:VEVENT','UID:'+a.id+'-'+t+'@boss-schedule','DTSTAMP:'+stamp(Date.now()),'DTSTART:'+stamp(t),'DTEND:'+stamp(t+6e5),'SUMMARY:'+ie(title),'DESCRIPTION:'+ie([a.c,(a.r||[]).join(', ')].filter(Boolean).join(' / ')),...(a.mode==='매주'?['RRULE:FREQ=WEEKLY']:[]),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ie(title),'TRIGGER:-PT0M','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
 const remLink=(a,d)=>{if(!(ios||aos)||a.mode==='미정')return'';const x=a.mode==='날짜 지정'?pd(a.on):new Date(d),[h,m]=(a.time||'12:30').split(':').map(Number);x.setHours(h,m,0,0);const title='[보스] '+(a.time||'시간 미정')+' '+a.b+' ('+a.c+')';
- if(aos){const e=encodeURIComponent,intent='intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;package=com.samsung.android.calendar;S.title='+e(title)+';l.beginTime='+x.getTime()+';l.endTime='+(x.getTime()+6e5)+(a.mode==='매주'?';S.rrule='+e('FREQ=WEEKLY'):'')+';S.browser_fallback_url='+e(icsHref(a.id,ymd(x),0))+';end';
-  return`<div class="rem"><a class="cal" target="_top" href="${esc(intent)}">삼성 캘린더에 추가</a></div>`}
+ if(aos){const e=encodeURIComponent,intent='intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;package=com.samsung.android.calendar;S.title='+e(title)+';l.beginTime='+x.getTime()+';l.endTime='+(x.getTime()+6e5)+(a.mode==='매주'?';S.rrule='+e('FREQ=WEEKLY'):'')+';S.browser_fallback_url='+e(location.href.split(/[?#]/)[0]+'?nocal='+ymd(d))+';end';
+  return`<div class="rem"><a class="cal" target="_top" href="${esc(intent)}">삼성 캘린더에 추가</a> <a class="cal" download="boss.ics" href="data:text/calendar;charset=utf-8,${e(icsText(a,x.getTime(),title))}">파일로 받기</a></div>`}
  return`<div class="rem"><select data-before aria-label="알림 시점">${[[0,'정시'],[10,'10분 전'],[20,'20분 전'],[30,'30분 전'],[60,'1시간 전']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select><a class="cal" target="_top" data-at="${x.getTime()}" data-title="${esc(title)}" href="${esc(remHref(x.getTime(),title,0))}">미리 알림에 등록</a></div>`};
 const isDone=(a,d)=>done.includes(dkey(a,d));
 const card=(a,d)=>`<div class="it${isDone(a,d)?' dn':''}"><div class="top"><button class="ck" data-done="${esc(dkey(a,d))}" aria-pressed="${isDone(a,d)}" aria-label="${esc(a.b)} 완료">${isDone(a,d)?'✓':''}</button><div class="nm"><strong class="ttl">${esc(a.b)}</strong>${isDone(a,d)?'<em class="badge">완료</em>':''}<span class="kd">${esc(a.k)}</span> <small>${esc(a.sub)}</small><br><small>${esc(a.c)}</small></div><strong>${esc(a.time||'미정')}</strong></div><div class="ros">${(a.r||[]).map(esc).join(' · ')}</div>${isDone(a,d)?'':remLink(a,d)}${edit?`<div class="acts"><button data-edit="${esc(a.id)}">수정</button><button data-del="${esc(a.id)}" class="${arm===a.id?'arm':''}">${arm===a.id?'삭제 확인':'삭제'}</button></div>`:''}</div>`;
@@ -118,7 +119,7 @@ const draw=()=>{
  app.innerHTML=h};
 const API='https://script.google.com/macros/s/AKfycbxnDgWlqM-8zf2_41B33i2YSF1-ZBzyT6ESVYUkm0mQyKNiNowYH26Do_UQLGkerG6e/exec';
 const call=async(name,...args)=>{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name,args})});const out=await res.json();if(out.error)throw new Error(out.error);return out.data};
-const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;appUrl=API;ready=true};
+const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;ready=true};
 let busy=false,ver=0;
 const write=async(name,arg,fail)=>{if(busy)return false;busy=true;ver++;try{apply(await call(name,arg));msg='';return true}catch(e){msg=fail;return false}finally{busy=false}};
 const read=el=>{const o=Object.fromEntries(new FormData(el));if('r' in o)o.r=o.r.split(/\s+/).filter(Boolean);return o};
@@ -149,6 +150,8 @@ const refresh=async()=>{if(pending||busy||form||document.activeElement?.closest(
  catch(e){if(!ready)app.innerHTML='<p class="msg">일정을 불러오지 못했어요. 새로고침해 주세요.</p>'}};
 $('phone').hidden=!ios;
 app.addEventListener('change',e=>{const el=e.target.closest('[data-before]');if(!el)return;const l=el.parentNode.querySelector('a');l.href=remHref(+l.dataset.at,l.dataset.title,+el.value)});
+const nc=new URLSearchParams(location.search).get('nocal');
+if(nc&&/^\d{4}-\d{2}-\d{2}$/.test(nc)){sel=nc;mo=new Date(pd(nc).getFullYear(),pd(nc).getMonth(),1);msg='삼성 캘린더를 바로 열지 못했어요. ‘파일로 받기’를 누른 뒤, 받은 파일을 열어 주세요.';history.replaceState(null,'',location.pathname)}
 refresh();setInterval(()=>{if(!document.hidden)refresh()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
 }
