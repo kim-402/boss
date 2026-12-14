@@ -116,7 +116,7 @@ const draw=()=>{
  if(edit&&!form&&hist)h+='<button class="wide" data-revert="1">마지막 변경 되돌리기</button>';
  if(edit)h+=form?formHTML():`<button class="wide add" data-add="1">+ 일정 추가</button><form id="cfg"><strong>페이지 설정</strong>${inp('제목','title',cfg.title,'required maxlength="40"')}<label>초기화 요일<select name="reset">${[...DN].map((n,i)=>`<option value="${i}"${i===cfg.reset?' selected':''}>${n}</option>`).join('')}</select></label><button class="save">설정 저장</button></form>`;
  app.innerHTML=h};
-const API='https://script.google.com/macros/s/AKfycbzi18vnrQYnrdPSyvUqrFa6xs4QLnr9LwTU6-w14IxouGfDGFF4V7TReAyop30l3Ic7/exec';
+const API='https://script.google.com/macros/s/AKfycbxnDgWlqM-8zf2_41B33i2YSF1-ZBzyT6ESVYUkm0mQyKNiNowYH26Do_UQLGkerG6e/exec';
 const call=async(name,...args)=>{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name,args})});const out=await res.json();if(out.error)throw new Error(out.error);return out.data};
 const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;appUrl=API;ready=true};
 let busy=false,ver=0;
