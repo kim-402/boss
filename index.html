@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>보스 일정표</title>
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="preconnect" href="https://www.gstatic.com">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#151515,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#dedede,#383838);--soft:light-dark(#f2f2f2,#1d1d1d);--blue:light-dark(#2160d3,#78adff);--red:light-dark(#c92a35,#ff7a7a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -80,7 +82,8 @@ let S=[],cfg={title:'보스 일정표',reset:4},hist=0,appUrl='',edit=false,form
 const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
 let mo=new Date(today.getFullYear(),today.getMonth(),1),sel=ymd(today);
 const wkStart=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()-cfg.reset+7)%7));
-let done=[],pending=0;
+let done=[],pending=0,stale=false;
+const CK='boss-cache';
 const dkey=(a,d)=>a.id+'|'+(a.mode==='미정'?'미정':ymd(wkStart(d)));
 const onDay=(a,d)=>a.mode==='날짜 지정'?a.on===ymd(d):a.mode==='매주'&&a.day===DN[d.getDay()]&&(wkStart(d)>=wkStart(today)||done.includes(dkey(a,d)));
 const items=d=>S.filter(a=>onDay(a,d)).sort((x,y)=>(x.time||'99').localeCompare(y.time||'99'));
@@ -105,7 +108,7 @@ ${inp('파티장 캐릭터','c',f.c,'maxlength="30"')}${inp('명단 (띄어쓰�
 const draw=()=>{
  $('title').textContent=cfg.title;$('reset').textContent=DN[cfg.reset]+'요일 0시 초기화';
  if(!ready)return;
- let h=`<div class="nav"><button data-m="-1" aria-label="이전 달">‹</button><strong>${mo.getFullYear()}년 ${mo.getMonth()+1}월</strong><button data-m="1" aria-label="다음 달">›</button></div><div class="wk">${[...DN].map(n=>`<span>${n}</span>`).join('')}</div>`;
+ let h=(stale?'<p class="none">최신 일정 확인 중…</p>':'')+`<div class="nav"><button data-m="-1" aria-label="이전 달">‹</button><strong>${mo.getFullYear()}년 ${mo.getMonth()+1}월</strong><button data-m="1" aria-label="다음 달">›</button></div><div class="wk">${[...DN].map(n=>`<span>${n}</span>`).join('')}</div>`;
  const end=new Date(mo.getFullYear(),mo.getMonth()+1,0),d=new Date(mo);d.setDate(1-mo.getDay());
  while(d<=end){h+='<div class="wk">';for(let i=0;i<7;i++){const L=items(d),id=ymd(d);
   h+=`<button class="cd${d.getMonth()!==mo.getMonth()?' om':''}${d<today?' ps':''}${id===ymd(today)?' td':''}${id===sel?' sel':''}" data-d="${id}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 일정 ${L.length}개"><b>${d.getDate()}</b>${L.slice(0,3).map(a=>`<i class="chip${isDone(a,d)?' cdn':''}">${esc(a.b)}</i>`).join('')}${L.length>3?`<small>+${L.length-3}</small>`:''}</button>`;d.setDate(d.getDate()+1)}h+='</div>'}
@@ -119,15 +122,53 @@ const draw=()=>{
  if(edit)h+=form?formHTML():`<button class="wide add" data-add="1">+ 일정 추가</button><form id="cfg"><strong>페이지 설정</strong>${inp('제목','title',cfg.title,'required maxlength="40"')}<label>초기화 요일<select name="reset">${[...DN].map((n,i)=>`<option value="${i}"${i===cfg.reset?' selected':''}>${n}</option>`).join('')}</select></label><button class="save">설정 저장</button></form>`;
  app.innerHTML=h};
 const API='https://script.google.com/macros/s/AKfycbxnDgWlqM-8zf2_41B33i2YSF1-ZBzyT6ESVYUkm0mQyKNiNowYH26Do_UQLGkerG6e/exec';
-const call=async(name,...args)=>{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name,args})});const out=await res.json();if(out.error)throw new Error(out.error);return out.data};
-const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;ready=true};
+// ▼ Firebase 콘솔에서 받은 설정값
+const firebaseConfig={
+  apiKey:'AIzaSyDxPqVI8_oBauQkyj8vk6EOvYiHUdVUoRc',
+  authDomain:'maplem-74aad.firebaseapp.com',
+  projectId:'maplem-74aad',
+  appId:'1:40042562201:web:f297cacb66154887546e08'
+};
+// ▲
+const SDK='https://www.gstatic.com/firebasejs/13.5.0/';
+let fb=null;
+const connect=()=>fb||(fb=(async()=>{if(!firebaseConfig.projectId)throw new Error('Firebase 설정이 필요해요.');
+ const[app,fs]=await Promise.all([import(SDK+'firebase-app.js'),import(SDK+'firebase-firestore.js')]);
+ return{fs,ref:fs.doc(fs.getFirestore(app.initializeApp(firebaseConfig)),'planner','main')}})().catch(e=>{fb=null;throw e}));
+const blank=()=>({items:{},cfg:{title:'보스 일정표',reset:4},done:{},hist:[]});
+const view=d=>({items:Object.values(d.items),cfg:d.cfg,history:d.hist.length,done:Object.keys(d.done)});
+const cut=(s,n)=>String(s??'').trim().slice(0,n);
+const keep=(d,key,old)=>{d.hist.push({key,old});while(d.hist.length>30)d.hist.shift()};
+const ops={
+ saveItem(d,v){const id=/^s[a-z0-9]{1,20}$/.test(v.id||'')?v.id:'s'+Date.now().toString(36);
+  if(!d.items[id]&&Object.keys(d.items).length>=200)throw new Error('일정은 200개까지예요.');
+  keep(d,'item:'+id,d.items[id]||null);
+  d.items[id]={id,b:cut(v.b,30),sub:cut(v.sub,40),mode:cut(v.mode,10),day:cut(v.day,1),on:cut(v.on,10),time:cut(v.time,5),k:cut(v.k,10),c:cut(v.c,30),r:(v.r||[]).slice(0,12).map(n=>cut(n,20))}},
+ deleteItem(d,id){if(!d.items[id])return;keep(d,'item:'+id,d.items[id]);delete d.items[id]},
+ saveConfig(d,v){keep(d,'cfg',d.cfg);d.cfg={title:cut(v.title,40),reset:Math.min(6,Math.max(0,parseInt(v.reset,10)||0))}},
+ undo(d){const x=d.hist.pop();if(!x)return;if(x.key==='cfg')d.cfg=x.old;else{const id=x.key.slice(5);if(x.old)d.items[id]=x.old;else delete d.items[id]}},
+ setDone(d,key,on){if(on)d.done[key]=Date.now();else delete d.done[key];
+  const old=Date.now()-90*864e5;for(const k of Object.keys(d.done))if(!k.endsWith('미정')&&d.done[k]<old)delete d.done[k]}
+};
+// 처음 한 번: Apps Script에 있던 일정을 가져옴
+const oldData=async()=>{const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name:'load',args:[]})});const out=await res.json();if(out.error)throw new Error(out.error);
+ const d=blank();out.data.items.forEach(x=>d.items[x.id]=x);d.cfg=out.data.cfg;out.data.done.forEach(k=>d.done[k]=Date.now());return d};
+const call=async(name,...args)=>{const{fs,ref}=await connect();
+ if(name==='load'){const s=await fs.getDoc(ref);if(s.exists())return view(s.data());
+  const first=await oldData();return view(await fs.runTransaction(ref.firestore,async tx=>{const t=await tx.get(ref);if(t.exists())return t.data();tx.set(ref,first);return first}))}
+ return view(await fs.runTransaction(ref.firestore,async tx=>{const t=await tx.get(ref),d=t.exists()?t.data():blank();ops[name](d,...args);tx.set(ref,d);return d}))};
+// 다른 사람이 바꾸면 바로 반영
+let watching=false;
+const watch=async()=>{if(watching)return;const{fs,ref}=await connect();if(watching)return;watching=true;
+ fs.onSnapshot(ref,s=>{if(!s.exists()||busy||pending)return;apply(view(s.data()));if(!form&&!document.activeElement?.closest('#cfg'))draw()},()=>{watching=false})};
+const apply=data=>{S=data.items;cfg=data.cfg;hist=data.history;done=data.done;ready=true;stale=false;try{localStorage.setItem(CK,JSON.stringify(data))}catch(e){}};
 let busy=false,ver=0;
 const write=async(name,arg,fail)=>{if(busy)return false;busy=true;ver++;try{apply(await call(name,arg));msg='';return true}catch(e){msg=fail;return false}finally{busy=false}};
 const read=el=>{const o=Object.fromEntries(new FormData(el));if('r' in o)o.r=o.r.split(/\s+/).filter(Boolean);return o};
 const toggle=async key=>{const on=!done.includes(key);const set=v=>{done=done.filter(k=>k!==key);if(v)done.push(key)};
  const f=$('item');if(f)Object.assign(form,read(f));
  set(on);pending++;ver++;draw();
- try{const data=await call('setDone',key,on);if(--pending===0&&!busy){done=data.done;msg='';if(!form)draw()}}
+ try{const data=await call('setDone',key,on);if(--pending===0&&!busy){apply(data);msg='';if(!form)draw()}}
  catch(e){pending--;set(!on);msg='체크를 저장하지 못했어요. 다시 눌러 주세요.';draw()}};
 app.addEventListener('submit',async e=>{e.preventDefault();const v=read(e.target);
  if(e.target.id==='cfg'){await write('saveConfig',v,'설정을 저장하지 못했어요.');draw();return}
@@ -148,7 +189,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)
 $('edb').addEventListener('click',e=>{edit=!edit;form=null;arm=null;msg='';e.currentTarget.setAttribute('aria-pressed',edit);e.currentTarget.textContent=edit?'편집 끝':'편집';draw()});
 const refresh=async()=>{if(pending||busy||form||document.activeElement?.closest('#cfg'))return;const at=ver;
  try{const data=await call('load');if(at!==ver||form||document.activeElement?.closest('#cfg'))return;apply(data);draw();if(toAdd)saveFile()}
- catch(e){if(!ready)app.innerHTML='<p class="msg">일정을 불러오지 못했어요. 새로고침해 주세요.</p>'}};
+ catch(e){if(stale){msg='최신 일정을 불러오지 못했어요. 저장해 둔 화면이에요.';draw()}if(!ready)app.innerHTML='<p class="msg">일정을 불러오지 못했어요. 새로고침해 주세요.</p>'}};
 $('phone').hidden=!ios;
 app.addEventListener('change',e=>{const el=e.target.closest('[data-before]');if(!el)return;const l=el.parentNode.querySelector('a');l.href=remHref(+l.dataset.at,l.dataset.title,+el.value)});
 const qs=new URLSearchParams(location.search),isDay=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
@@ -158,8 +199,9 @@ const saveFile=()=>{const{id,date}=toAdd;toAdd=null;const a=S.find(v=>v.id===id)
  const x=pd(date),[h,m]=(a.time||'12:30').split(':').map(Number);x.setHours(h,m,0,0);
  fileHref='data:text/calendar;charset=utf-8,'+encodeURIComponent(icsText(a,x.getTime(),'[보스] '+(a.time||'시간 미정')+' '+a.b+' ('+a.c+')'));
  draw();const l=document.createElement('a');l.href=fileHref;l.download='boss.ics';document.body.appendChild(l);l.click();l.remove()};
-refresh();setInterval(()=>{if(!document.hidden)refresh()},20000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+try{const c=JSON.parse(localStorage.getItem(CK));if(c&&c.items&&c.cfg){apply(c);stale=true;draw()}}catch(e){}
+refresh().then(()=>watch()).catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh().then(()=>watch()).catch(()=>{})}});
 }
 </script>
 </body>
