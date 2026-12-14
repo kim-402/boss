@@ -6,63 +6,72 @@
 <title>보스 일정표</title>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="preconnect" href="https://www.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#151515,#f2f2f2);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#dedede,#383838);--soft:light-dark(#f2f2f2,#1d1d1d);--blue:light-dark(#2160d3,#78adff);--red:light-dark(#c92a35,#ff7a7a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#000,#fff);--mute:light-dark(#6e6e6e,#9b9b9b);--faint:light-dark(#eee,#242424);--past:light-dark(#f1f1f1,#1b1b1b);--blue:light-dark(#2262ce,#72a9ff);--red:light-dark(#cf2632,#ff6f6f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
-main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:18px 14px 44px}
 button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;background:var(--bg);border:1px solid var(--ink);border-radius:6px;min-height:40px;padding:0 12px}
+button{cursor:pointer;background:var(--bg);border:1px solid var(--ink);border-radius:5px;min-height:40px;padding:0 12px}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+h1{font-size:clamp(28px,7.5vw,36px);font-weight:900;line-height:1.1;letter-spacing:-.02em;margin:4px 0 0;overflow-wrap:anywhere}
+.box{border:2px solid var(--ink);border-radius:7px;margin-top:18px;overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);padding:9px 12px}
+.bar h2{font-size:20px;margin:0;flex:1}.bar .sub{font-size:13px;opacity:.75;margin:0}
+#edb{color:var(--bg);background:none;border-color:var(--bg);min-height:34px;font-size:13px}
+#edb[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+#app{padding:0 11px 14px}
+.nav{display:flex;justify-content:center;align-items:center;gap:18px;margin:11px 0 9px}
+.nav strong{font-size:17px;min-width:4em;text-align:center}
+.nav button{width:42px;min-height:36px;padding:0;font-size:20px;border-color:var(--faint)}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px}
+.wk span{text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
+.cd{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:2px;min-height:68px;padding:3px 2px;border-color:var(--faint);text-align:start;overflow:hidden}
+.cd b{font-size:12px;align-self:flex-start;padding:0 3px;border-radius:3px}
+.cd.om{opacity:.35}.cd.ps{background:var(--past)}.cd.sel{box-shadow:inset 0 0 0 1px var(--ink);border-color:var(--ink)}
+.cd.td b{background:var(--red);color:#fff}
+.chip{font-style:normal;font-size:10px;line-height:1.4;padding:0 3px;border-radius:3px;background:var(--blue);color:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.cdn{background:var(--mute);text-decoration:line-through}
+#app h2{font-size:15px;margin:16px 0 8px}
+.it{border:1px solid var(--ink);border-radius:5px;margin-bottom:7px;padding:5px 10px 7px 8px}
+.top{display:flex;align-items:center;gap:8px;min-height:40px}
+.nm{flex:1;overflow-wrap:anywhere;line-height:1.35}.ttl{font-weight:500;font-size:15px}
+.kd{color:var(--blue);font-size:11px;margin-left:5px}.nm small{color:var(--mute);font-size:11px}
+.ld{display:block;font-size:12px;color:var(--mute)}
+.tm{font-weight:600;font-size:13px}
+.ck{flex:none;width:32px;min-height:32px;padding:0;border:0;background:none;display:grid;place-items:center}
+.ck i{width:20px;height:20px;border:1.5px solid var(--ink);border-radius:4px;display:grid;place-items:center;font-style:normal;font-size:14px;line-height:1}
+.ck[aria-pressed=true] i{background:var(--ink);color:var(--bg)}
+.ros{display:flex;flex-wrap:wrap;gap:0 10px;font-size:12px;color:var(--mute);padding-left:40px}
+.dn{background:var(--past);border-color:var(--faint)}.dn .ttl,.dn .ros,.dn .ld,.dn .tm,.dn small{text-decoration:line-through;color:var(--mute)}
+.badge{font-style:normal;font-size:11px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:4px;padding:0 4px;margin-left:6px}
+.rem{display:flex;gap:10px;align-items:center;padding-left:40px}.rem select{min-height:34px;background:var(--bg);border:1px solid var(--ink);border-radius:4px}
+.cal{display:inline-block;padding:6px 0 2px;font-size:13px;color:var(--blue)}
+.acts{display:flex;gap:5px;justify-content:flex-end;margin-top:5px}.acts button{min-height:32px;font-size:12px;border-radius:4px}
+.arm{background:var(--red);border-color:var(--red);color:#fff}
+.wide{width:100%;min-height:46px;margin-top:10px;border-width:2px;border-radius:7px;font-weight:700}
+.unk{display:flex;align-items:center;gap:6px;text-align:start}.unk span{color:var(--mute);font-weight:400}
+.unk::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-left:auto}
+.unk[aria-expanded=true]::after{transform:rotate(-135deg)}
+.add{border:1.5px dashed var(--ink)}
+.none,.msg,.note{font-size:14px;color:var(--mute)}.msg{color:var(--red)}.note{font-size:13px;margin:14px 2px 0}
+form{display:grid;gap:10px;border:2px solid var(--ink);border-radius:7px;padding:12px;margin-top:10px}
+form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+form input,form select{width:100%;min-height:44px;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:4px;padding:0 9px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.save{background:var(--ink);color:var(--bg);font-weight:700}
+#phone{margin:16px 0 0;border:1px solid var(--ink);border-radius:7px;padding:10px 12px;font-size:14px}#phone summary{font-weight:700;cursor:pointer;min-height:32px}#phone li{margin-bottom:6px}#phone code{overflow-wrap:anywhere;user-select:all}
 </style>
 </head>
 <body>
 <main>
-<style>
-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{font-size:28px;margin:0;overflow-wrap:anywhere}
-.sub{color:var(--mute);font-size:13px;margin:2px 0 0}
-#edb[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-</style>
-<header><div><h1 id="title">보스 일정표</h1><p class="sub" id="reset"></p></div><button id="edb" aria-pressed="false">편집</button></header>
-<style>
-.nav{display:flex;justify-content:center;align-items:center;gap:16px;margin:16px 0 8px}
-.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:3px}
-.wk span{text-align:center;font-size:12px;color:var(--mute);font-weight:700}
-.cd{display:flex;flex-direction:column;justify-content:flex-start;gap:2px;min-height:68px;padding:3px 2px;border-color:var(--line);text-align:start;overflow:hidden}
-.cd b{font-size:12px;align-self:flex-start;padding:0 3px;border-radius:3px}
-.cd.om{opacity:.35}.cd.ps{background:var(--soft)}.cd.sel{border:2px solid var(--ink)}
-.cd.td b{background:var(--red);color:#fff}
-.chip{font-style:normal;font-size:10px;line-height:1.4;padding:0 3px;border-radius:3px;background:var(--blue);color:var(--bg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-h2{font-size:16px;margin:18px 0 8px}
-.it{border:1px solid var(--ink);border-radius:8px;padding:8px 10px;margin-bottom:8px}
-.top{display:flex;align-items:center;gap:8px}
-.top .nm{flex:1;overflow-wrap:anywhere}
-.top small,.ros{color:var(--mute);font-size:12px}
-.kd{color:var(--blue);font-size:11px;margin-left:4px}
-.ck{width:32px;min-height:32px;padding:0;flex:none}
-.ck[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.dn{background:var(--soft);border-color:var(--line)}.dn .ttl,.dn .ros,.dn .top small,.dn .top>strong{text-decoration:line-through;color:var(--mute)}
-.badge{font-style:normal;font-size:11px;font-weight:700;border:1px solid var(--mute);color:var(--mute);border-radius:4px;padding:0 4px;margin-left:6px}
-.chip.cdn{background:var(--mute);text-decoration:line-through}
-.acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
-.arm{background:var(--red);border-color:var(--red);color:#fff}
-.wide{width:100%;margin-top:8px}
-.rem{display:flex;gap:10px;align-items:center}.rem select{min-height:36px;background:var(--bg);border:1px solid var(--ink);border-radius:5px}
-.cal{display:inline-block;margin-top:6px;padding:6px 0;font-size:14px;color:var(--blue)}
-.add{border-style:dashed;font-weight:700}
-.none,.msg{font-size:14px;color:var(--mute)}
-.msg{color:var(--red)}
-form{display:grid;gap:10px;border:2px solid var(--ink);border-radius:8px;padding:12px;margin-top:10px}
-form label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
-form input,form select{width:100%;min-height:44px;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--ink);border-radius:5px;padding:0 8px}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.save{background:var(--ink);color:var(--bg);font-weight:700}
-</style>
+<h1 id="title">보스 일정표</h1>
+<div class="box">
+<div class="bar"><h2>일정</h2><p class="sub" id="reset"></p><button id="edb" aria-pressed="false">편집</button></div>
 <div id="app" aria-live="polite"><p class="none">불러오는 중…</p></div>
-<style>#phone{margin:16px 0;border:1px solid var(--ink);border-radius:8px;padding:10px 12px}#phone summary{font-weight:700;cursor:pointer;min-height:32px}#phone li{margin-bottom:6px}#phone code{overflow-wrap:anywhere;user-select:all}#phone a{color:var(--blue)}</style>
+</div>
 <details id="phone"><summary>아이폰 리마인더 처음 설정 (한 번만)</summary><ol>
 <li>단축어 앱에서 새 단축어를 만들고 이름을 <code>보스알림</code>으로 정해요.</li>
 <li>‘텍스트 분할’ 추가: 대상은 ‘단축어 입력’, 기준은 사용자 설정 <code>|</code></li>
@@ -70,7 +79,7 @@ form input,form select{width:100%;min-height:44px;font-size:16px;color:var(--ink
 <li>같은 동작을 하나 더 추가: 분할된 텍스트의 마지막 항목(제목)</li>
 <li>‘새로운 미리 알림 추가’: 제목은 마지막 항목, 알림 시각은 첫 번째 항목</li></ol>
 <p>설정한 뒤에는 일정의 ‘캘린더에 추가’를 누르면 돼요.</p></details>
-<p class="sub">날짜를 누르면 그날 일정이 나와요. 완료 체크는 모두에게 똑같이 보여요. 다시 누르면 해제돼요.</p>
+<p class="note">날짜를 누르면 그날 일정이 나와요. 한 번 더 누르면 오늘로 돌아가요. 완료 체크는 모두에게 똑같이 보여요. 다시 누르면 해제돼요.</p>
 </main>
 <script>
 {
@@ -96,7 +105,7 @@ const remLink=(a,d)=>{if(!(ios||aos)||a.mode==='미정')return'';const x=a.mode=
   return`<div class="rem"><a class="cal" target="_top" href="${esc(intent)}">캘린더에 추가</a></div>`}
  return`<div class="rem"><select data-before aria-label="알림 시점">${[[0,'정시'],[10,'10분 전'],[20,'20분 전'],[30,'30분 전'],[60,'1시간 전']].map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select><a class="cal" target="_top" data-at="${x.getTime()}" data-title="${esc(title)}" href="${esc(remHref(x.getTime(),title,0))}">캘린더에 추가</a></div>`};
 const isDone=(a,d)=>done.includes(dkey(a,d));
-const card=(a,d)=>`<div class="it${isDone(a,d)?' dn':''}"><div class="top"><button class="ck" data-done="${esc(dkey(a,d))}" aria-pressed="${isDone(a,d)}" aria-label="${esc(a.b)} 완료">${isDone(a,d)?'✓':''}</button><div class="nm"><strong class="ttl">${esc(a.b)}</strong>${isDone(a,d)?'<em class="badge">완료</em>':''}<span class="kd">${esc(a.k)}</span> <small>${esc(a.sub)}</small><br><small>${esc(a.c)}</small></div><strong>${esc(a.time||'미정')}</strong></div><div class="ros">${(a.r||[]).map(esc).join(' · ')}</div>${isDone(a,d)?'':remLink(a,d)}${edit?`<div class="acts"><button data-edit="${esc(a.id)}">수정</button><button data-del="${esc(a.id)}" class="${arm===a.id?'arm':''}">${arm===a.id?'삭제 확인':'삭제'}</button></div>`:''}</div>`;
+const card=(a,d)=>`<div class="it${isDone(a,d)?' dn':''}"><div class="top"><button class="ck" data-done="${esc(dkey(a,d))}" aria-pressed="${isDone(a,d)}" aria-label="${esc(a.b)} 완료"><i>${isDone(a,d)?'✓':''}</i></button><div class="nm"><strong class="ttl">${esc(a.b)}</strong><span class="kd">${esc(a.k)}</span> <small>${esc(a.sub)}</small>${isDone(a,d)?'<em class="badge">완료</em>':''}<span class="ld">${esc(a.c)}</span></div><span class="tm">${esc(a.time||'미정')}</span></div><div class="ros">${(a.r||[]).map(n=>`<span>${esc(n)}</span>`).join('')}</div>${isDone(a,d)?'':remLink(a,d)}${edit?`<div class="acts"><button data-edit="${esc(a.id)}">수정</button><button data-del="${esc(a.id)}" class="${arm===a.id?'arm':''}">${arm===a.id?'삭제 확인':'삭제'}</button></div>`:''}</div>`;
 const opts=(list,v)=>list.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const inp=(label,name,v,extra='')=>`<label>${label}<input name="${name}" value="${esc(v)}" ${extra}></label>`;
 const formHTML=()=>{const f=form;return`<form id="item"><strong>${f.id?'일정 수정':'새 일정'}</strong>
@@ -108,14 +117,14 @@ ${inp('파티장 캐릭터','c',f.c,'maxlength="30"')}${inp('명단 (띄어쓰�
 const draw=()=>{
  $('title').textContent=cfg.title;$('reset').textContent=DN[cfg.reset]+'요일 0시 초기화';
  if(!ready)return;
- let h=(stale?'<p class="none">최신 일정 확인 중…</p>':'')+`<div class="nav"><button data-m="-1" aria-label="이전 달">‹</button><strong>${mo.getFullYear()}년 ${mo.getMonth()+1}월</strong><button data-m="1" aria-label="다음 달">›</button></div><div class="wk">${[...DN].map(n=>`<span>${n}</span>`).join('')}</div>`;
+ let h=(stale?'<p class="none">최신 일정 확인 중…</p>':'')+`<div class="nav"><button data-m="-1" aria-label="이전 달">‹</button><strong>${mo.getFullYear()!==today.getFullYear()?mo.getFullYear()+'년 ':''}${mo.getMonth()+1}월</strong><button data-m="1" aria-label="다음 달">›</button></div><div class="wk">${[...DN].map(n=>`<span>${n}</span>`).join('')}</div>`;
  const end=new Date(mo.getFullYear(),mo.getMonth()+1,0),d=new Date(mo);d.setDate(1-mo.getDay());
  while(d<=end){h+='<div class="wk">';for(let i=0;i<7;i++){const L=items(d),id=ymd(d);
   h+=`<button class="cd${d.getMonth()!==mo.getMonth()?' om':''}${d<today?' ps':''}${id===ymd(today)?' td':''}${id===sel?' sel':''}" data-d="${id}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 일정 ${L.length}개"><b>${d.getDate()}</b>${L.slice(0,3).map(a=>`<i class="chip${isDone(a,d)?' cdn':''}">${esc(a.b)}</i>`).join('')}${L.length>3?`<small>+${L.length-3}</small>`:''}</button>`;d.setDate(d.getDate()+1)}h+='</div>'}
  const s=pd(sel),L=items(s);
- h+=`<h2>${s.getMonth()+1}/${s.getDate()} (${DN[s.getDay()]})</h2>${L.length?L.map(a=>card(a,s)).join(''):'<p class="none">일정 없음</p>'}`;
+ h+=`<h2>${ymd(s)===ymd(today)?'오늘 · ':''}${s.getMonth()+1}/${s.getDate()}(${DN[s.getDay()]})</h2>${L.length?L.map(a=>card(a,s)).join(''):'<p class="none">일정 없음</p>'}`;
  const U=S.filter(a=>a.mode==='미정');
- if(U.length)h+=`<button class="wide" data-unk="1" aria-expanded="${showUnk}">미정 일정 ${U.length}</button>`+(showUnk?'<h2>미정</h2>'+U.map(a=>card(a,today)).join(''):'');
+ if(U.length)h+=`<button class="wide unk" data-unk="1" aria-expanded="${showUnk}">미정 일정 <span>${U.length}</span></button>`+(showUnk?'<h2>미정</h2>'+U.map(a=>card(a,today)).join(''):'');
  if(fileHref)h+=`<p class="msg">캘린더를 바로 열 수 없어 일정 파일로 받아요. 받은 파일을 열어 주세요. <a class="cal" download="boss.ics" href="${fileHref}">파일이 안 받아지면 여기</a></p>`;
  if(msg)h+=`<p class="msg">${esc(msg)}</p>`;
  if(edit&&!form&&hist)h+='<button class="wide" data-revert="1">마지막 변경 되돌리기</button>';
@@ -176,7 +185,7 @@ app.addEventListener('submit',async e=>{e.preventDefault();const v=read(e.target
 app.addEventListener('change',e=>{if(e.target.name==='mode'){Object.assign(form,read(e.target.form));draw()}});
 app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;
  if(x.m)mo=new Date(mo.getFullYear(),mo.getMonth()+ +x.m,1);
- else if(x.d)sel=x.d;
+ else if(x.d)sel=sel===x.d?ymd(today):x.d;
  else if(x.unk)showUnk=!showUnk;
  else if(x.done){toggle(x.done);return}
  else if(x.add)form={b:'',sub:'',mode:'매주',day:DN[pd(sel).getDay()],on:sel,time:'21:00',k:KINDS[0],c:'',r:[]};
